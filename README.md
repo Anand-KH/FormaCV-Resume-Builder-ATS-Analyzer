@@ -2,6 +2,8 @@
 
 FormaCV is a browser-based resume builder and ATS checker. Create a resume from scratch or import an existing document, edit and format its sections, preview the result, and print it or save it as a PDF. Resume data is stored locally in the browser; no account is required.
 
+**Live demo:** https://formacv.surge.sh/
+
 ## Features
 
 - Start a resume from a blank page, a template, or an imported file from one "Start a resume" dialog. A new resume is only saved once you make your first edit.
