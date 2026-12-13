@@ -24,7 +24,12 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { resumeRepository } from "../../domain/resume/repository";
 import type { Resume } from "../../domain/resume/types";
-import { importResumeFile } from "../resume-import/parseResume";
+import { usePageMeta } from "../../seo";
+import { OcrOffer } from "../resume-import/OcrOffer";
+import {
+  importResumeFile,
+  PdfWithoutTextError,
+} from "../resume-import/parseResume";
 import type { EditorLocationState } from "../resume-editor/EditorPage";
 import {
   analyzeResume,
@@ -33,6 +38,12 @@ import {
 } from "./analyze";
 
 export function AtsPage() {
+  usePageMeta({
+    title: "Free ATS Resume Checker: Score Your Resume Against Any Job | FormaCV",
+    description:
+      "Check your resume against a job description for free. Get an ATS score, matched and missing keywords, and clear fixes. Upload a PDF, DOCX, or TXT; it is analyzed in your browser and never uploaded.",
+    path: "/ats",
+  });
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [source, setSource] = useState<"saved" | "upload">("saved");
@@ -43,6 +54,11 @@ export function AtsPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState("");
+  const [ocrCandidate, setOcrCandidate] = useState<{
+    file: File;
+    error: PdfWithoutTextError;
+  } | null>(null);
+  const [readViaOcr, setReadViaOcr] = useState(false);
   const [editError, setEditError] = useState("");
   const [storageError, setStorageError] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -72,14 +88,20 @@ export function AtsPage() {
     event.currentTarget.value = "";
     if (!file) return;
     setFileError("");
+    setOcrCandidate(null);
     setResult(null);
     setUploading(true);
     try {
       setUploadedResume(await importResumeFile(file));
       setUploadedFileName(file.name);
+      setReadViaOcr(false);
     } catch (error) {
       setUploadedResume(null);
       setUploadedFileName("");
+      if (error instanceof PdfWithoutTextError) {
+        setOcrCandidate({ file, error });
+        return;
+      }
       setFileError(
         error instanceof Error
           ? error.message
@@ -209,6 +231,26 @@ export function AtsPage() {
                   </Typography>
                 )}
                 {fileError && <Alert severity="error">{fileError}</Alert>}
+                {ocrCandidate && (
+                  <OcrOffer
+                    file={ocrCandidate.file}
+                    error={ocrCandidate.error}
+                    onDismiss={() => setOcrCandidate(null)}
+                    onResult={(resume) => {
+                      setOcrCandidate(null);
+                      setUploadedResume(resume);
+                      setUploadedFileName(ocrCandidate.file.name);
+                      setReadViaOcr(true);
+                    }}
+                  />
+                )}
+                {readViaOcr && uploadedResume && (
+                  <Alert severity="info">
+                    Read with OCR. Your score reflects the recognized text, but
+                    real ATS software would see no text in this PDF. Save it
+                    again with Save as PDF before applying.
+                  </Alert>
+                )}
               </Box>
             )}
             <Typography variant="h2" sx={{ mt: 3 }}>
